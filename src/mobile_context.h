@@ -24,6 +24,7 @@ enum MobileContextId
 };
 
 void setMobileContext(int context);
+bool isTouchUiActive();
 
 // Central mute control. Applies master volume and pauses/resumes the global
 // menu bgm so every SFX/music source is silenced consistently (important on

@@ -224,7 +224,8 @@ int SnakeGame::Default_mode()
     bool paused = false;
     bool collisionFreeze = false;
     double collisionTimer = 0.0;
-    Rectangle pause_btn = {WINDOW_WIDTH - 190, 16, 170, 42};
+    float pause_btn_y = isTouchUiActive() ? 64.0f : 16.0f;
+    Rectangle pause_btn = {WINDOW_WIDTH - 190, pause_btn_y, 170, 42};
 
     while (!WindowShouldClose() && !gameOver && !won)
     {
@@ -450,7 +451,8 @@ int SnakeGame::play_gui(int level)
     bool allowMove = true;
     double collisionTimer = 0;
     Vector2 collisionPos = {0, 0};
-    Rectangle pause_btn = {WINDOW_WIDTH - 190, 16, 170, 42};
+    float pause_btn_y = isTouchUiActive() ? 64.0f : 16.0f;
+    Rectangle pause_btn = {WINDOW_WIDTH - 190, pause_btn_y, 170, 42};
 
     while (!WindowShouldClose() && !gameOver && !levelComplete)
     {

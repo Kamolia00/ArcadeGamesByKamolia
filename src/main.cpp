@@ -68,8 +68,14 @@ void setMobileContext(int context)
 {
     EM_ASM({ if (window.arcadeMobile) window.arcadeMobile.setContext($0); }, context);
 }
+
+bool isTouchUiActive()
+{
+    return EM_ASM_INT({ return document.body.classList.contains('ag-touch') ? 1 : 0; }) != 0;
+}
 #else
 void setMobileContext(int) {}
+bool isTouchUiActive() { return false; }
 #endif
 
 int showmenu_main()

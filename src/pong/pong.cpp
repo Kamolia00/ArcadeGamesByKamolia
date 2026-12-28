@@ -227,7 +227,8 @@ void Pong::playGame_pvp()
     double countdownEnd = 0.0;
     int serveSpeedX = kServeSpeedX;
     bool paused = false;
-    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, 16.0f, 170.0f, 42.0f};
+    const float pause_btn_y = isTouchUiActive() ? 64.0f : 16.0f;
+    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, pause_btn_y, 170.0f, 42.0f};
 
     // --- kamolia 1-point win check (case-insensitive) ---
     std::string p1nameLower = p1.getName();
@@ -378,7 +379,8 @@ void Pong::playGame_ai()
     }
 
     bool paused = false;
-    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, 16.0f, 170.0f, 42.0f};
+    const float pause_btn_y = isTouchUiActive() ? 64.0f : 16.0f;
+    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, pause_btn_y, 170.0f, 42.0f};
     p1.setScore(0);
     ai.setScore(0);
     paddle1Rect = {pong_field::kX + 15, 300, 25, 120};
