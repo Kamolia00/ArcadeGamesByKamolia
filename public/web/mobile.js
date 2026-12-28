@@ -78,8 +78,7 @@
     { key: '1', label: '1' }, { key: '2', label: '2' }, { key: '3', label: '3' }, { key: '4', label: '4' },
     { key: '5', label: '5' }, { key: '6', label: '6' }, { key: '7', label: '7' }, { key: '8', label: '8' },
     { key: 'backspace', label: '\u232b', aria: 'Backspace', cls: 'ag-wide' },
-    { key: 'enter', label: '\u21b5', aria: 'Confirm', cls: 'ag-wide' },
-    { key: 'escape', label: 'ESC', aria: 'Back', cls: 'ag-wide' }
+    { key: 'enter', label: '\u21b5', aria: 'Confirm', cls: 'ag-wide' }
   ] };
 
   // Each group has an id, a screen corner, and a list of buttons or type:dpad.
@@ -144,9 +143,12 @@
         { key: 'down', label: '\u25bc', sub: '\u2193', aria: 'Player 2 down' }
       ] }
     ],
-    // Pong score entry: numeric keypad with back/confirm/backspace.
+    // Pong score entry: only the numeric keypad + back/confirm.
     pong_score: [
-      PONG_NUMPAD
+      PONG_NUMPAD,
+      { id: 'actions', pos: 'br', buttons: [
+        { key: 'escape', label: 'ESC', aria: 'Back' }
+      ] }
     ],
     // Space Invaders menu/setup screens: only confirm (no P/ESC during menus).
     space_menu: [
@@ -154,15 +156,16 @@
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
-    // Solo: left thumb moves, right thumb fires (pause/back exist in-game).
+    // Solo: move left/right + shoot + auto only (pause/back exist in-game).
     space_solo: [
       { id: 'p1l', pos: 'bl', type: 'stack', label: 'MOVE', buttons: [
-        { key: 'a', label: '\u25c0', sub: 'A', aria: 'Move left' },
-        { key: 'd', label: '\u25b6', sub: 'D', aria: 'Move right' }
-      ] },
-      { id: 'p1r', pos: 'br', type: 'stack', label: 'FIRE', buttons: [
         { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
-        { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' }
+        { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' }
+      ] },
+      { id: 'p1r', pos: 'br', type: 'stack', label: 'MOVE', buttons: [
+        { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' },
+        { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
+        { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
       ] }
     ],
     // Co-op: move/shoot/auto only.
@@ -185,7 +188,6 @@
   var enabled = false;
   var styleAdded = false;
   var touchOverlay = null;
-  var topBar = null;
   var currentContext = 'menu';
   var heldButtons = [];
 
@@ -194,57 +196,45 @@
   // -------------------------------------------------------------------------
   var MOBILE_CSS = [
     'html.ag-touch, html.ag-touch body { -webkit-text-size-adjust: 100%; overscroll-behavior: none; }',
-    'html.ag-touch { --ag-top: calc(34px + env(safe-area-inset-top, 0px)); --ag-dock: 0px; }',
     'body.ag-touch {',
     '  position: fixed !important; left: 0 !important; top: 0 !important; right: auto !important; bottom: auto !important;',
     '  width: var(--ag-vw, 100vw) !important; height: var(--ag-vh, 100dvh) !important;',
-    '  padding: var(--ag-top) env(safe-area-inset-right, 0px) var(--ag-dock) env(safe-area-inset-left, 0px) !important;',
+    '  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;',
     '  box-sizing: border-box !important; overflow: hidden !important;',
     '  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;',
     '}',
     'body.ag-touch:not(.auth-locked) { touch-action: none; }',
     'body.ag-touch.auth-locked { touch-action: manipulation; }',
-    /* The game canvas is fitted into the free area between the top bar and the
-       bottom control dock, so on-screen controls never cover any of the game. */
     'body.ag-touch canvas#canvas {',
-    '  width: min(calc(var(--ag-vw, 100vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc((var(--ag-vh, 100dvh) - var(--ag-top) - var(--ag-dock)) * 16 / 9)) !important;',
-    '  height: min(calc(var(--ag-vh, 100dvh) - var(--ag-top) - var(--ag-dock)), calc((var(--ag-vw, 100vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 9 / 16)) !important;',
-    '  max-width: none !important; flex: 0 0 auto !important; touch-action: none !important; -webkit-user-select: none; user-select: none;',
+    '  width: min(100%, calc((var(--ag-vh, 100dvh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 16 / 9)) !important;',
+    '  height: min(100%, calc((var(--ag-vw, 100vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 9 / 16)) !important;',
+    '  max-width: none !important; touch-action: none !important; -webkit-user-select: none; user-select: none;',
     '}',
-    /* Slim top bar holds the utility buttons away from the game view. */
-    '#agTopBar {',
-    '  position: fixed; left: 0; right: 0; top: 0; height: var(--ag-top);',
-    '  z-index: 9400; box-sizing: border-box; display: none; align-items: center; pointer-events: none;',
-    '  padding: env(safe-area-inset-top, 0px) calc(10px + env(safe-area-inset-right, 0px)) 0 calc(10px + env(safe-area-inset-left, 0px));',
-    '  background: #070d1c; border-bottom: 1px solid rgba(102,191,255,0.28);',
-    '}',
-    'body.ag-touch:not(.auth-locked) #agTopBar { display: flex; }',
-    'body.ag-touch.auth-locked #agTopBar { display: none !important; }',
     'body.ag-touch #logoutBtn {',
-    '  top: calc(7px + env(safe-area-inset-top, 0px)) !important;',
+    '  top: calc(6px + env(safe-area-inset-top, 0px)) !important;',
     '  right: calc(10px + env(safe-area-inset-right, 0px)) !important;',
     '  left: auto !important; bottom: auto !important;',
-    '  transform: scale(0.78) !important; transform-origin: top right !important;',
-    '  z-index: 9500 !important; max-width: 150px !important; opacity: 0.95;',
-    '  font-size: 12px !important; line-height: 12px !important; padding: 5px 8px !important; border-width: 1px !important;',
+    '  transform: scale(0.72) !important; transform-origin: top right !important;',
+    '  z-index: 8900 !important; max-width: 170px !important; opacity: 0.82;',
+    '  font-size: 13px !important; line-height: 13px !important; padding: 4px 7px !important;',
     '}',
     '#agFsBtn {',
-    '  position: fixed; top: calc(4px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px));',
-    '  z-index: 9500; height: 26px; padding: 0 10px; border: 1px solid rgba(102,191,255,0.45); border-radius: 4px;',
-    '  background: rgba(0, 30, 80, 0.6); color: #bfe9ff; font: 700 11px/1 monospace; letter-spacing: 0.6px;',
-    '  touch-action: manipulation; opacity: 1; display: none; box-sizing: border-box;',
+    '  position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px));',
+    '  z-index: 8900; min-height: 30px; padding: 4px 9px; border: 1px solid rgba(50,150,200,0.7);',
+    '  background: rgba(0,20,50,0.78); color: #bfe9ff; font: 12px/1 monospace; letter-spacing: 0.5px;',
+    '  touch-action: manipulation; opacity: 0.88; display: none;',
     '}',
     'body.ag-touch #agFsBtn { display: inline-flex; align-items: center; justify-content: center; }',
     '#agFsBtn:active { background: rgba(50,150,200,0.35); }',
 
-    // Rotate hint sits in the top bar instead of covering the game view.
+    // Rotate hint in portrait game view
     '#agRotateHint {',
-    '  position: fixed; left: 50%; top: calc(46px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);',
-    '  z-index: 9500; padding: 3px 8px; border: 1px solid rgba(50,150,200,0.45); border-radius: 4px; background: rgba(0,20,50,0.72);',
-    '  color: #9ad7ff; font: 10px/1.2 monospace; letter-spacing: 0.4px; white-space: nowrap;',
+    '  position: fixed; left: 50%; top: calc(58px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);',
+    '  z-index: 8950; padding: 4px 10px; border: 1px solid rgba(50,150,200,0.55); background: rgba(0,20,50,0.72);',
+    '  color: #9ad7ff; font: 11px/1.4 monospace; letter-spacing: 0.4px; white-space: nowrap;',
     '  pointer-events: none; opacity: 0; transition: opacity 0.25s;',
     '}',
-    'html.ag-portrait body.ag-touch:not(.auth-locked) #agRotateHint { opacity: 0.95; }',
+    'html.ag-portrait body.ag-touch:not(.auth-locked) #agRotateHint { opacity: 0.9; }',
 
     // Responsive DOM login (replaces the 1280x720 pixel canvas on touch devices)
     'body.ag-touch #authOverlay {',
@@ -318,77 +308,81 @@
     '  body.ag-touch #authHintMode { font-size: 10px !important; }',
     '}',
 
-    // On-screen touch controls live in a dedicated dock below the game canvas,
-    // so they never cover the game or its HUD buttons.
+    // On-screen touch controls
     '#agTouch {',
-    '  --ag-btn: clamp(52px, 8.5vmin, 64px);',
-    '  position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;',
-    '  z-index: 9000; box-sizing: border-box; pointer-events: none; display: none;',
-    '  flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 18px;',
-    '  padding: 10px calc(14px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));',
-    '  background: linear-gradient(180deg, #101a33 0%, #0a1122 100%);',
-    '  border-top: 1px solid rgba(102,191,255,0.32); box-shadow: 0 -8px 24px rgba(0,0,0,0.45);',
+    '  --ag-btn: clamp(60px, 13.5vmin, 84px);',
+    '  position: fixed !important; inset: 0 !important; z-index: 9000; pointer-events: none; display: none;',
     '  font-family: monospace; -webkit-user-select: none; user-select: none;',
     '}',
-    'body.ag-touch:not(.auth-locked) #agTouch { display: flex; }',
+    'body.ag-touch:not(.auth-locked) #agTouch { display: block; }',
     'body.ag-touch.auth-locked #agTouch { display: none !important; }',
     '#agTouch[data-context="menu"] { display: none !important; }',
     '#agTouch .ag-group {',
-    '  position: static; display: flex; flex-direction: row; align-items: center; gap: 10px;',
-    '  max-width: 100%; margin: 0; padding: 0; pointer-events: none;',
+    '  position: absolute; display: flex; flex-direction: row; align-items: center; gap: 5px; pointer-events: none;',
     '}',
-    /* Groups with corner positions spread to the ends; a single group is centered. */
-    '#agTouch .ag-group.bl { margin-right: auto; }',
-    '#agTouch .ag-group.br { margin-left: auto; }',
-    '#agTouch .ag-group:only-child { margin-left: auto; margin-right: auto; }',
-    '#agTouch .ag-group.stack { flex-direction: row; gap: clamp(10px, 2.5vmin, 16px); }',
-    '#agTouch .ag-group-label {',
-    '  position: static; transform: none; display: inline-flex; align-items: center; justify-content: center;',
-    '  min-width: 24px; padding: 3px 7px; box-sizing: border-box; border: 1px solid rgba(102,191,255,0.32); border-radius: 6px;',
-    '  background: rgba(0,30,80,0.55); color: #9ad7ff; font: 700 10px/1 monospace; letter-spacing: 0.8px;',
-    '  opacity: 0.95; text-shadow: none; pointer-events: none; white-space: nowrap;',
-    '}',
-    '#agTouch .ag-ship { display: flex; flex-direction: row; gap: 8px; align-items: center; pointer-events: none; }',
+    /* Raise bottom groups above the canvas MUTE/Back area. */
+    '#agTouch .ag-group.bl { left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch .ag-group.br { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch .ag-group.bc { left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }',
+    '#agTouch .ag-group.tc { left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); }',
+    '#agTouch .ag-group.tm { left: 50%; top: calc(44px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); }',
+    '#agTouch .ag-group.stack { flex-direction: column; gap: 7px; }',
+    '#agTouch .ag-ship { display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }',
     '#agTouch .ag-ship-move { display: flex; gap: 8px; pointer-events: none; }',
-    '#agTouch .ag-numpad-wrap { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: min(560px, 88vw); pointer-events: none; }',
-    '#agTouch .ag-numpad-wrap .ag-btn { --ag-btn: clamp(42px, 7.5vmin, 50px); }',
-    '#agTouch[data-context="pong_score"] .ag-group-label { display: none; }',
-    '#agTouch .ag-btn.ag-wide { width: calc(var(--ag-btn) * 1.25); min-width: calc(var(--ag-btn) * 1.25); font-size: calc(var(--ag-btn) * 0.3); }',
-    '#agTouch .ag-dpad {',
-    '  display: flex; flex-direction: row; align-items: center; gap: clamp(8px, 2vmin, 14px);',
+    '#agTouch .ag-numpad-wrap { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: min(320px, 82vw); pointer-events: none; }',
+    '#agTouch .ag-btn.ag-wide { width: calc(var(--ag-btn) * 1.35); min-width: calc(var(--ag-btn) * 1.35); font-size: calc(var(--ag-btn) * 0.3); }',
+    '#agTouch .ag-group-label {',
+    '  position: absolute; left: 50%; top: -16px; transform: translateX(-50%);',
+    '  color: #9ad7ff; font: 10px/1 monospace; letter-spacing: 0.7px; opacity: 0.9;',
+    '  text-shadow: 0 1px 2px rgba(0,0,0,0.9); pointer-events: none; white-space: nowrap;',
     '}',
-    '#agTouch .ag-dpad .ag-btn { --ag-btn: clamp(54px, 9vmin, 64px); }',
-    '#agTouch .ag-dpad .ag-btn[data-dir="left"] { order: 1; }',
-    '#agTouch .ag-dpad .ag-btn[data-dir="up"] { order: 2; }',
-    '#agTouch .ag-dpad .ag-btn[data-dir="down"] { order: 3; }',
-    '#agTouch .ag-dpad .ag-btn[data-dir="right"] { order: 4; }',
-    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(46px, 8vmin, 56px); }',
+    '#agTouch .ag-dpad {',
+    '  display: grid; grid-template-columns: repeat(3, var(--ag-btn)); grid-template-rows: repeat(2, var(--ag-btn));',
+    '  gap: 7px;',
+    '}',
+    '#agTouch .ag-dpad .ag-btn[data-dir="up"] { grid-area: 1 / 2; }',
+    '#agTouch .ag-dpad .ag-btn[data-dir="left"] { grid-area: 2 / 1; }',
+    '#agTouch .ag-dpad .ag-btn[data-dir="down"] { grid-area: 2 / 2; }',
+    '#agTouch .ag-dpad .ag-btn[data-dir="right"] { grid-area: 2 / 3; }',
+    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(42px, 9vmin, 54px); }',
+    '#agTouch .ag-dpad, #agTouch .ag-ship-move, #agTouch .ag-stack { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
+    '#agTouch .ag-dpad .ag-btn, #agTouch .ag-ship-move .ag-btn, #agTouch .ag-stack .ag-btn { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
     '#agTouch .ag-btn {',
     '  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;',
     '  width: var(--ag-btn); height: var(--ag-btn); min-width: var(--ag-btn); min-height: var(--ag-btn);',
     '  flex: 0 0 auto; margin: 0; padding: 0; box-sizing: border-box;',
     '  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;',
-    '  border: 1.5px solid rgba(102,191,255,0.72); border-radius: 10px;',
-    '  background: rgba(0,30,80,0.85); color: #fff;',
+    '  border: 2px solid rgba(102,191,255,0.78); border-radius: 9px;',
+    '  background: rgba(0,30,80,0.48); color: #fff;',
     '  font-family: monospace; font-weight: 700; line-height: 1;',
     '  font-size: calc(var(--ag-btn) * 0.38);',
     '  text-shadow: 0 1px 2px rgba(0,0,0,0.95);',
-    '  box-shadow: 0 2px 6px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.06);',
-    '  opacity: 0.95; cursor: pointer; -webkit-tap-highlight-color: transparent;',
+    '  box-shadow: 0 2px 7px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.08);',
+    '  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);',
+    '  opacity: 0.72; cursor: pointer; -webkit-tap-highlight-color: transparent;',
     '}',
     '#agTouch .ag-btn .ag-glyph { display: block; pointer-events: none; }',
     '#agTouch .ag-btn .ag-sub { display: block; font-size: calc(var(--ag-btn) * 0.19); font-weight: 400; opacity: 0.86; letter-spacing: 0.4px; pointer-events: none; }',
-    '#agTouch .ag-btn.ag-fire { border-color: rgba(255,190,90,0.85); background: rgba(100,45,0,0.78); color: #ffd18a; font-size: calc(var(--ag-btn) * 0.28); min-width: calc(var(--ag-btn) * 1.5); width: auto; padding: 0 10px; }',
-    '#agTouch .ag-btn.is-down { opacity: 1; background: rgba(50,150,200,0.95); border-color: #fff; transform: scale(0.96); }',
-    '#agTouch .ag-btn.ag-fire.is-down { background: rgba(255,161,0,0.92); border-color: #fff; color: #111; }',
+    '#agTouch .ag-btn.ag-fire { border-color: rgba(255,190,90,0.85); background: rgba(100,45,0,0.5); color: #ffd18a; font-size: calc(var(--ag-btn) * 0.28); min-width: calc(var(--ag-btn) * 1.55); width: auto; padding: 0 10px; }',
+    '#agTouch .ag-btn.is-down { opacity: 1; background: rgba(50,150,200,0.88); border-color: #fff; transform: scale(0.95); }',
+    '#agTouch .ag-btn.ag-fire.is-down { background: rgba(255,161,0,0.88); border-color: #fff; color: #111; }',
     '#agTouch .ag-actions .ag-btn .ag-glyph { font-size: calc(var(--ag-btn) * 0.36); }',
-    /* Space Invaders: compact move/fire/auto clusters. */
-    '#agTouch[data-context="space_solo"] .ag-group.stack, #agTouch[data-context="space_coop"] .ag-group.stack { gap: clamp(10px, 2vmin, 16px); }',
-    '#agTouch[data-context="space_solo"] .ag-group.stack .ag-btn, #agTouch[data-context="space_coop"] .ag-group.stack .ag-btn { --ag-btn: clamp(54px, 9.5vmin, 64px); }',
-    '#agTouch[data-context="space_solo"] .ag-btn.ag-fire, #agTouch[data-context="space_coop"] .ag-btn.ag-fire { min-width: calc(var(--ag-btn) * 1.5); }',
-    /* Pong paddles: larger up/down buttons with a wide gap so they are not hit together. */
-    '#agTouch[data-context="pong_ai"] .ag-group.stack, #agTouch[data-context="pong_pvp"] .ag-group.stack, #agTouch[data-context="pong_game_ai"] .ag-group.stack, #agTouch[data-context="pong_game_pvp"] .ag-group.stack { gap: clamp(22px, 6vmin, 36px); }',
-    '#agTouch[data-context="pong_ai"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_pvp"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_game_ai"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_game_pvp"] .ag-group.stack .ag-btn { --ag-btn: clamp(96px, 24vmin, 128px); }'
+    /* Per-game placement tweaks */
+    '#agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br, #agTouch[data-context="snake_game"] .ag-group.bl, #agTouch[data-context="snake_game"] .ag-group.br { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br, #agTouch[data-context="tetris_game"] .ag-group.bl, #agTouch[data-context="tetris_game"] .ag-group.br { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch[data-context="snake"] .ag-dpad, #agTouch[data-context="snake_game"] .ag-dpad, #agTouch[data-context="tetris"] .ag-dpad, #agTouch[data-context="tetris_game"] .ag-dpad { --ag-btn: clamp(62px, 13.8vmin, 86px); gap: 8px; }',
+    '#agTouch[data-context="snake"] .ag-dpad .ag-btn, #agTouch[data-context="snake_game"] .ag-dpad .ag-btn, #agTouch[data-context="tetris"] .ag-dpad .ag-btn, #agTouch[data-context="tetris_game"] .ag-dpad .ag-btn { --ag-btn: clamp(62px, 13.8vmin, 86px); }',
+    '#agTouch[data-context="space_solo"], #agTouch[data-context="space_coop"] { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
+    '#agTouch[data-context="space_solo"] .ag-btn.ag-fire, #agTouch[data-context="space_coop"] .ag-btn.ag-fire { min-width: calc(var(--ag-btn) * 1.7); }',
+    /* Pong paddles: larger up/down buttons with a wider gap so they are not hit together. */
+    '#agTouch[data-context="pong_ai"] .ag-group.stack, #agTouch[data-context="pong_pvp"] .ag-group.stack, #agTouch[data-context="pong_game_ai"] .ag-group.stack, #agTouch[data-context="pong_game_pvp"] .ag-group.stack { gap: clamp(18px, 5vmin, 30px); }',
+    '#agTouch[data-context="pong_ai"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_pvp"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_game_ai"] .ag-group.stack .ag-btn, #agTouch[data-context="pong_game_pvp"] .ag-group.stack .ag-btn { --ag-btn: clamp(92px, 22vmin, 120px); }',
+    '@media (max-height: 520px) {',
+    '  #agTouch { --ag-btn: clamp(38px, 8.2vmin, 52px); }',
+    '  #agTouch .ag-group.bl, #agTouch .ag-group.br, #agTouch .ag-group.bc { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }',
+    '  #agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br, #agTouch[data-context="snake_game"] .ag-group.bl, #agTouch[data-context="snake_game"] .ag-group.br { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }',
+    '  #agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br, #agTouch[data-context="tetris_game"] .ag-group.bl, #agTouch[data-context="tetris_game"] .ag-group.br { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }',
+    '}'
   ].join('\n');
 
   function ensureStyle() {
@@ -665,24 +659,12 @@
     return 'menu';
   }
 
-  // Reserve exactly as much space as the control dock needs, so the game
-  // canvas is fitted above it instead of being covered by buttons.
-  function updateDockSpace() {
-    var dockHeight = 0;
-    if (enabled && touchOverlay && currentContext !== 'menu' && !body.classList.contains('auth-locked')) {
-      var rect = touchOverlay.getBoundingClientRect();
-      dockHeight = Math.max(0, Math.ceil(rect.height));
-    }
-    root.style.setProperty('--ag-dock', dockHeight + 'px');
-  }
-
   function applyContext(name, force) {
     name = normalizeContext(name);
     if (!force && name === currentContext) return;
     releaseAll();
     currentContext = name;
     renderContext(name);
-    updateDockSpace();
   }
 
   // -------------------------------------------------------------------------
@@ -695,7 +677,6 @@
     root.style.setProperty('--ag-vw', Math.round(w * 100) / 100 + 'px');
     root.style.setProperty('--ag-vh', Math.round(h * 100) / 100 + 'px');
     root.classList.toggle('ag-portrait', h > w);
-    updateDockSpace();
   }
 
   function targetInAuthOverlay(event) {
@@ -745,11 +726,6 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && enabled) releaseAll();
     });
-    if (window.MutationObserver) {
-      new MutationObserver(function () {
-        if (enabled) updateDockSpace();
-      }).observe(body, { attributes: true, attributeFilter: ['class'] });
-    }
     document.addEventListener('fullscreenchange', function () { updateFsButton(); updateViewport(); setTimeout(updateViewport, 120); });
     document.addEventListener('webkitfullscreenchange', function () { updateFsButton(); updateViewport(); setTimeout(updateViewport, 120); });
   }
@@ -782,11 +758,6 @@
 
   function ensureOverlay() {
     if (touchOverlay) return;
-    topBar = document.createElement('div');
-    topBar.id = 'agTopBar';
-    topBar.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(topBar);
-
     touchOverlay = document.createElement('div');
     touchOverlay.id = 'agTouch';
     touchOverlay.setAttribute('aria-hidden', 'false');
@@ -795,7 +766,7 @@
 
     var hint = document.createElement('div');
     hint.id = 'agRotateHint';
-    hint.textContent = 'Rotate for bigger view';
+    hint.textContent = 'Rotate phone for a bigger view';
     document.body.appendChild(hint);
 
     var fs = document.createElement('button');
@@ -834,14 +805,11 @@
     root.classList.remove('ag-touch', 'ag-portrait');
     body.classList.remove('ag-touch');
     if (touchOverlay && touchOverlay.parentNode) touchOverlay.parentNode.removeChild(touchOverlay);
-    if (topBar && topBar.parentNode) topBar.parentNode.removeChild(topBar);
     var hint = document.getElementById('agRotateHint');
     if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
     var fs = document.getElementById('agFsBtn');
     if (fs && fs.parentNode) fs.parentNode.removeChild(fs);
     touchOverlay = null;
-    topBar = null;
-    root.style.removeProperty('--ag-dock');
   }
 
   function initialTouchDevice() {
