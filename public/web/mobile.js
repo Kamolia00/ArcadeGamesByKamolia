@@ -239,7 +239,7 @@
 
     // Rotate hint sits in the top bar instead of covering the game view.
     '#agRotateHint {',
-    '  position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);',
+    '  position: fixed; left: 50%; top: calc(46px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);',
     '  z-index: 9500; padding: 3px 8px; border: 1px solid rgba(50,150,200,0.45); border-radius: 4px; background: rgba(0,20,50,0.72);',
     '  color: #9ad7ff; font: 10px/1.2 monospace; letter-spacing: 0.4px; white-space: nowrap;',
     '  pointer-events: none; opacity: 0; transition: opacity 0.25s;',
