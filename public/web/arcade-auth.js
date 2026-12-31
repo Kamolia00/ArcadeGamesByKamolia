@@ -145,6 +145,9 @@ function createLocalTestBackend() {
     },
 
     async register(username, password) {
+      if (typeof password !== "string" || password.length < 6) {
+        throw makeError("auth/weak-password", "Password must be at least 6 characters");
+      }
       const users = loadUsers();
       if (users[username]) {
         throw makeError("auth/email-already-in-use", "Username already exists");
@@ -467,7 +470,7 @@ function updateLabels() {
   switchBtn.setAttribute("aria-selected", String(isSignup));
   usernameInput.autocomplete = "username";
   passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
-  passwordInput.placeholder = isSignup ? "At least 6 characters" : "Your password";
+  passwordInput.placeholder = "At least 6 characters";
   submitBtn.textContent = busy ? submitBtn.textContent : (isSignup ? "Create Account" : "Log In");
 }
 
@@ -604,13 +607,13 @@ form.addEventListener("submit", async (event) => {
     usernameInput.focus();
     return;
   }
-  if (mode === "signup" && password.length < 6) {
-    setMessage("Password must be at least 6 characters.", "error");
+  if (!password) {
+    setMessage("Enter your password.", "error");
     passwordInput.focus();
     return;
   }
-  if (!password) {
-    setMessage("Enter your password.", "error");
+  if (password.length < 6) {
+    setMessage("Password must be at least 6 characters.", "error");
     passwordInput.focus();
     return;
   }

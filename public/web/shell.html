@@ -186,7 +186,7 @@
                    autocomplete="username" autocapitalize="none" spellcheck="false"
                    placeholder="3-20 letters, numbers, _">
             <input id="authPassword" class="auth-control" name="password" type="password" maxlength="32"
-                   autocomplete="current-password" placeholder="At least 4 characters">
+                   autocomplete="current-password" placeholder="At least 6 characters">
             <button id="authSubmit" class="auth-control" type="submit">Log In</button>
             <button id="authMuteBtn" class="auth-control" type="button">MUTE</button>
         </form>
@@ -620,7 +620,7 @@
             drawCenteredText('Password', 360, 22, LIGHTGRAY);
             drawInputBox({ x: 440, y: 392, w: 400, h: 54 }, passwordInput.value,
                          lastField === 'password', true,
-                         signup ? 'At least 6 characters' : 'At least 4 characters');
+                         'At least 6 characters');
 
             var submitLabel = submitBtn.textContent || (signup ? 'Create Account' : 'Log In');
             drawMenuButton({ x: 440, y: 500, w: 400, h: 56 }, submitLabel, 26, WHITE);
